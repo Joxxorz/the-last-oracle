@@ -38,3 +38,6 @@ feet so actors can sort against furniture by depth. Collision footprints and
 the exit anchor are defined in `src/game/workshop.ts`.
 
 Move with WASD or the arrow keys.
+
+Press E near a marked person or object to interact. Press E or Enter to
+advance dialogue and Esc to close it.
