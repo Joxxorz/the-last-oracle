@@ -1,7 +1,7 @@
 # The Last Oracle
 
 A browser prototype for an original fantasy JRPG. The current build opens a
-placeholder workshop with a stationary player marker. Keyboard PC play is the
+pixel-art workshop with a stationary character. Keyboard PC play is the
 prototype baseline. Movement, interactions, and touch controls are deferred.
 
 ## Development
@@ -26,5 +26,14 @@ if your environment offers it.
 
 Workshop layout and spawn data live in `src/game/workshop.ts` and can be
 loaded without Phaser or a browser. The Phaser scene reads that definition
-and draws the room, bench, and player marker. The app runs entirely in the
+and draws the workshop and character. The app runs entirely in the
 browser with no backend or external runtime APIs.
+
+## Workshop art
+
+The PNGs in `src/art/workshop/` are original placeholder art made for this
+repository. They have no external asset dependencies. The 320×180 art grid
+renders at two world units per source pixel. Room layers, furniture, lighting,
+and character sprites are separate textures. The character origin sits at the
+feet so actors can sort against furniture by depth. Collision footprints and
+the exit anchor are defined in `src/game/workshop.ts`.

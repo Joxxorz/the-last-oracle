@@ -6,6 +6,8 @@ import './style.css';
 new Phaser.Game({
   type: Phaser.CANVAS,
   parent: 'game',
+  pixelArt: true,
+  roundPixels: true,
   backgroundColor: '#1d2026',
   scale: {
     mode: Phaser.Scale.FIT,

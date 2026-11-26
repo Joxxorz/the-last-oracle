@@ -1,7 +1,7 @@
 html,
 body {
   margin: 0;
-  background: #121418;
+  background: #161a22;
 }
 
 #game {
@@ -13,4 +13,23 @@ body {
 
 #game canvas {
   display: block;
+  image-rendering: pixelated;
+}
+
+#landscape-hint {
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  #landscape-hint {
+    box-sizing: border-box;
+    color: #e4c7a2;
+    display: block;
+    font: 1rem/1.5 system-ui, sans-serif;
+    inset: auto 0 1.5rem;
+    margin: 0;
+    padding: 0 1rem;
+    position: fixed;
+    text-align: center;
+  }
 }
