@@ -1,10 +1,14 @@
 import Phaser from 'phaser';
 import { Dialogue, nearbyTarget, workshopInteractions } from '../game/interaction';
 import { movePlayer } from '../game/movement';
+import { getExit, outdoorZones, type ZoneId } from '../game/zones';
+import type { Point } from '../game/movement';
+import { drawOutdoor } from './outdoor-art';
 import { workshop } from '../game/workshop';
 import { createPerson, drawWorkshop, preloadWorkshopArt } from './workshop-art';
 
 export class WorkshopScene extends Phaser.Scene {
+  private zone: ZoneId = 'workshop';
   private player!: Phaser.GameObjects.Sprite;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private readonly dialogue = new Dialogue();
@@ -16,13 +20,23 @@ export class WorkshopScene extends Phaser.Scene {
     preloadWorkshopArt(this);
   }
 
-  create(): void {
-    drawWorkshop(this);
-    this.player = createPerson(this, workshop.playerSpawn.x, workshop.playerSpawn.y);
-    for (const npc of workshopInteractions.slice(0, 2)) {
-      createPerson(this, npc.x, npc.y, npc.id === 'father' ? 'father' : 'rival');
+  create(data: { zone?: ZoneId; spawn?: Point }): void {
+    this.zone = data.zone ?? 'workshop';
+    const layout = this.zone === 'workshop' ? workshop : outdoorZones[this.zone];
+    const spawn = data.spawn ?? workshop.playerSpawn;
+    if (this.zone === 'workshop') {
+      drawWorkshop(this);
+      for (const npc of workshopInteractions.slice(0, 2)) {
+        createPerson(this, npc.x, npc.y, npc.id === 'father' ? 'father' : 'rival');
+      }
+      this.add.rectangle(318, 171, 11, 7, 0xdcc49a).setDepth(171);
+    } else {
+      drawOutdoor(this, this.zone);
+      this.add.text(16, 12, outdoorZones[this.zone].title, {
+        fontFamily: 'monospace', fontSize: '16px', color: '#fff0ce',
+      }).setScrollFactor(0).setDepth(1000);
     }
-    this.add.rectangle(318, 171, 11, 7, 0xdcc49a).setDepth(171);
+    this.player = createPerson(this, spawn.x, spawn.y);
     this.prompt = this.add.text(0, 0, '', {
       fontFamily: 'monospace', fontSize: '12px', color: '#fff0ce',
       backgroundColor: '#261e19', padding: { x: 4, y: 2 },
@@ -33,7 +47,7 @@ export class WorkshopScene extends Phaser.Scene {
       wordWrap: { width: 580 },
     }).setOrigin(0, 1).setDepth(1010).setScrollFactor(0).setVisible(false);
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,E,ENTER,ESC') as typeof this.keys;
-    this.cameras.main.setBounds(0, 0, workshop.width, workshop.height);
+    this.cameras.main.setBounds(0, 0, layout.width, layout.height);
     this.cameras.main.startFollow(this.player, true);
   }
 
@@ -46,7 +60,7 @@ export class WorkshopScene extends Phaser.Scene {
     const interact = Phaser.Input.Keyboard.JustDown(E);
     const confirm = Phaser.Input.Keyboard.JustDown(ENTER);
     const cancel = Phaser.Input.Keyboard.JustDown(ESC);
-    const target = nearbyTarget(this.player, workshopInteractions);
+    const target = this.zone === 'workshop' ? nearbyTarget(this.player, workshopInteractions) : undefined;
     if (this.dialogue.target) {
       if (cancel) this.dialogue.close();
       else if (interact || confirm) this.dialogue.advance();
@@ -64,11 +78,17 @@ export class WorkshopScene extends Phaser.Scene {
       x: Number(D.isDown || RIGHT.isDown) - Number(A.isDown || LEFT.isDown),
       y: Number(S.isDown || DOWN.isDown) - Number(W.isDown || UP.isDown),
     };
+    const outdoor = this.zone === 'workshop' ? undefined : outdoorZones[this.zone];
     const position = movePlayer(
       this.player, direction, 116 * delta / 1000,
-      workshop.floor, [workshop.workbench, workshop.shelves, workshop.crates], this.movementSuspended,
+      outdoor?.floor ?? workshop.floor, outdoor?.obstacles ?? [workshop.workbench, workshop.shelves, workshop.crates], this.movementSuspended,
     );
     this.player.setPosition(position.x, position.y).setDepth(position.y);
+    const exit = getExit(this.zone, position);
+    if (exit) {
+      this.scene.restart({ zone: exit.to, spawn: exit.arrival });
+      return;
+    }
     if (direction.x !== 0 && !this.movementSuspended) this.player.setFlipX(direction.x < 0);
   }
 

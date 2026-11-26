@@ -41,3 +41,6 @@ Move with WASD or the arrow keys.
 
 Press E near a marked person or object to interact. Press E or Enter to
 advance dialogue and Esc to close it.
+
+Walk through the workshop doorway to reach Village Path. Follow the marked
+exits to the Old Aqueduct and back.
