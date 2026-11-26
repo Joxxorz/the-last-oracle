@@ -1,1 +1,30 @@
-# the-last-oracle
+# The Last Oracle
+
+A browser prototype for an original fantasy JRPG. The current build opens a
+placeholder workshop with a stationary player marker. Keyboard PC play is the
+prototype baseline. Movement, interactions, and touch controls are deferred.
+
+## Development
+
+Use Node.js 24 LTS and its bundled npm. With nvm, run `nvm install` to select
+the version in `.nvmrc`.
+
+| Command | Purpose |
+| --- | --- |
+| `npm ci` | Install from the lockfile |
+| `npm run dev` | Start Vite at http://localhost:5173 |
+| `npm run typecheck` | Check TypeScript |
+| `npm test` | Run the Vitest smoke test |
+| `npm run build` | Build static files into `dist/` |
+| `npm run preview` | Serve the production build at http://localhost:4173 |
+
+In a cloud workspace, launch the dev server with
+`npm run dev -- --host 0.0.0.0 --port 5173 --strictPort`. Open
+`http://localhost:5173` in the workspace browser. For access from outside the
+workspace, use an authenticated HTTP preview or SSH forwarding for port 5173
+if your environment offers it.
+
+Workshop layout and spawn data live in `src/game/workshop.ts` and can be
+loaded without Phaser or a browser. The Phaser scene reads that definition
+and draws the room, bench, and player marker. The app runs entirely in the
+browser with no backend or external runtime APIs.
