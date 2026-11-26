@@ -31,11 +31,11 @@ browser with no backend or external runtime APIs.
 ## Workshop art
 
 The PNGs in `src/art/workshop/` are original placeholder art made for this
-repository. They have no external asset dependencies. The 320×180 art grid
-renders at two world units per source pixel. Room layers, furniture, lighting,
-and character sprites are separate textures. The character origin sits at the
-feet so actors can sort against furniture by depth. Collision footprints and
-the exit anchor are defined in `src/game/workshop.ts`.
+repository. The 640×360 room artwork uses one source pixel per world unit.
+Room layers, furniture, lighting, and character sprites are separate textures.
+The character origin sits at the feet so actors can sort against furniture by
+depth. Collision footprints and the exit anchor are defined in
+`src/game/workshop.ts`.
 
 Move with WASD or the arrow keys.
 

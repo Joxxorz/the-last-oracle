@@ -12,7 +12,6 @@ import shelves from '../art/workshop/shelves.png';
 import threshold from '../art/workshop/threshold.png';
 
 const art = { backWall, bench, crates, father, floor, light, player, rival, rug, shelves, threshold };
-const pixelScale = 2;
 
 export type PersonVariant = 'player' | 'father' | 'rival';
 
@@ -37,7 +36,6 @@ export function drawWorkshop(scene: Phaser.Scene): void {
   for (const { texture, x, y, depth } of layers) {
     scene.add.image(x, y, `workshop-${texture}`)
       .setOrigin(0)
-      .setScale(pixelScale)
       .setDepth(depth);
   }
 }
@@ -50,6 +48,5 @@ export function createPerson(
 ): Phaser.GameObjects.Sprite {
   return scene.add.sprite(x, y, `workshop-${variant}`)
     .setOrigin(0.5, 26 / 31)
-    .setScale(pixelScale)
     .setDepth(y);
 }
