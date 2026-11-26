@@ -1,8 +1,7 @@
 # The Last Oracle
 
-A browser prototype for an original fantasy JRPG. The current build opens a
-pixel-art workshop with a stationary character. Keyboard PC play is the
-prototype baseline. Movement, interactions, and touch controls are deferred.
+A browser prototype for an original fantasy JRPG. Explore a pixel-art Relic
+repair workshop with keyboard controls. Touch controls are deferred.
 
 ## Development
 
@@ -37,3 +36,5 @@ renders at two world units per source pixel. Room layers, furniture, lighting,
 and character sprites are separate textures. The character origin sits at the
 feet so actors can sort against furniture by depth. Collision footprints and
 the exit anchor are defined in `src/game/workshop.ts`.
+
+Move with WASD or the arrow keys.
