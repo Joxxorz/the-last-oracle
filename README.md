@@ -39,8 +39,8 @@ the exit anchor are defined in `src/game/workshop.ts`.
 
 Move with WASD or the arrow keys.
 
-Press E near a marked person or object to interact. Press E or Enter to
-advance dialogue and Esc to close it.
+Press E near a marked person or object to interact. Press E, Enter, or Space
+to advance dialogue and Esc to close it. Esc also opens the pause menu.
 
 Walk through the workshop doorway to reach Village Path. Follow the marked
 exits to the Old Aqueduct and back.
@@ -49,3 +49,9 @@ Press Tab to open the Archive. Inspect the workshop repair notes to unlock
 the first entry. Aqueduct Mechanism and Guardian Record discovery events are
 defined in `src/game/archive.ts` for the future puzzle and guardian systems.
 Those two records cannot yet be discovered in the prototype.
+
+Standard-mapped controllers support movement with the left stick or D-pad.
+Use the south button to interact and confirm, east to cancel, north to open
+the Archive, and Start to pause. Use the stick or D-pad to select a record
+and confirm to open it. Return the controller to neutral after reconnecting.
+Keyboard and controller bindings and prompts live in `src/game/input.ts`.

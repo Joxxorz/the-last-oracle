@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ActionInput, defaultActionInputConfig } from '../game/input';
 import { Archive } from '../game/archive';
 import { Dialogue, nearbyTarget, workshopInteractions } from '../game/interaction';
 import { movePlayer } from '../game/movement';
@@ -11,11 +12,16 @@ import { createPerson, drawWorkshop, preloadWorkshopArt } from './workshop-art';
 export class WorkshopScene extends Phaser.Scene {
   private zone: ZoneId = 'workshop';
   private player!: Phaser.GameObjects.Sprite;
-  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private readonly keys = new Set<string>();
+  private readonly pendingKeys = new Set<string>();
+  private readonly actions = new ActionInput();
+  private paused = false;
+  private pauseText!: Phaser.GameObjects.Text;
   private readonly dialogue = new Dialogue();
   private readonly archive = new Archive();
   private archiveOpen = false;
   private archiveSelection = 0;
+  private archiveDetails = false;
   private archiveText!: Phaser.GameObjects.Text;
   private prompt!: Phaser.GameObjects.Text;
   private dialogueText!: Phaser.GameObjects.Text;
@@ -56,7 +62,11 @@ export class WorkshopScene extends Phaser.Scene {
       backgroundColor: '#261e19', padding: { x: 20, y: 14 },
       wordWrap: { width: 420 },
     }).setOrigin(0.5).setDepth(1020).setScrollFactor(0).setVisible(false);
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,E,ENTER,ESC,TAB') as typeof this.keys;
+    this.pauseText = this.add.text(320, 180, '', {
+      fontFamily: 'monospace', fontSize: '14px', color: '#fff0ce',
+      backgroundColor: '#261e19', padding: { x: 20, y: 14 },
+    }).setOrigin(0.5).setDepth(1020).setScrollFactor(0).setVisible(false);
+    this.bindKeyboard();
     this.cameras.main.setBounds(0, 0, layout.width, layout.height);
     this.cameras.main.startFollow(this.player, true);
   }
@@ -65,21 +75,34 @@ export class WorkshopScene extends Phaser.Scene {
     this.movementSuspended = suspended;
   }
 
-  update(_time: number, delta: number): void {
-    const { W, A, S, D, UP, LEFT, DOWN, RIGHT, E, ENTER, ESC, TAB } = this.keys;
-    const interact = Phaser.Input.Keyboard.JustDown(E);
-    const confirm = Phaser.Input.Keyboard.JustDown(ENTER);
-    const cancel = Phaser.Input.Keyboard.JustDown(ESC);
-    const archiveAction = Phaser.Input.Keyboard.JustDown(TAB);
+  update(time: number, delta: number): void {
+    const gamepad = Array.from(navigator.getGamepads?.() ?? [])
+      .find(pad => pad?.connected && pad.mapping === 'standard') ?? null;
+    const keys = this.pendingKeys.size ? new Set([...this.keys, ...this.pendingKeys]) : this.keys;
+    this.pendingKeys.clear();
+    const { movement: direction, pressed, repeated } = this.actions.update({ keys, gamepad }, time);
+    const interact = pressed.has('interact');
+    const confirm = pressed.has('confirm');
+    const cancel = pressed.has('cancel');
+    const archiveAction = pressed.has('archive');
+    const pause = pressed.has('pause');
+    if (this.paused) {
+      if (pause || cancel || confirm) this.paused = false;
+      this.refreshPause();
+      return;
+    }
     if (this.archiveOpen) {
-      if (cancel || archiveAction) this.archiveOpen = false;
-      else if ([W, UP].some(key => Phaser.Input.Keyboard.JustDown(key))) this.archiveSelection = (this.archiveSelection + 2) % 3;
-      else if ([S, DOWN].some(key => Phaser.Input.Keyboard.JustDown(key))) this.archiveSelection = (this.archiveSelection + 1) % 3;
+      if (archiveAction || (cancel && !this.archiveDetails)) this.archiveOpen = false;
+      else if (cancel) this.archiveDetails = false;
+      else if (confirm) this.archiveDetails = !this.archiveDetails;
+      else if (!this.archiveDetails && (pressed.has('up') || repeated.has('up'))) this.archiveSelection = (this.archiveSelection + 2) % 3;
+      else if (!this.archiveDetails && (pressed.has('down') || repeated.has('down'))) this.archiveSelection = (this.archiveSelection + 1) % 3;
       this.refreshArchive();
       return;
     }
     if (archiveAction && !this.dialogue.target) {
       this.archiveOpen = true;
+      this.archiveDetails = false;
       this.refreshArchive();
       return;
     }
@@ -90,6 +113,11 @@ export class WorkshopScene extends Phaser.Scene {
       this.refreshDialogue();
       return;
     }
+    if (pause) {
+      this.paused = true;
+      this.refreshPause();
+      return;
+    }
     if (target && interact) {
       this.dialogue.open(target);
       if (target.id === 'repair-notes') this.archive.discover('inspect-repair-notes');
@@ -97,11 +125,7 @@ export class WorkshopScene extends Phaser.Scene {
       return;
     }
     this.prompt.setVisible(Boolean(target));
-    if (target) this.prompt.setPosition(target.x, target.y - 25).setText(`E  ${target.name}`);
-    const direction = {
-      x: Number(D.isDown || RIGHT.isDown) - Number(A.isDown || LEFT.isDown),
-      y: Number(S.isDown || DOWN.isDown) - Number(W.isDown || UP.isDown),
-    };
+    if (target) this.prompt.setPosition(target.x, target.y - 25).setText(`[${this.actions.prompt('interact')}]  ${target.name}`);
     const outdoor = this.zone === 'workshop' ? undefined : outdoorZones[this.zone];
     const position = movePlayer(
       this.player, direction, 116 * delta / 1000,
@@ -116,6 +140,39 @@ export class WorkshopScene extends Phaser.Scene {
     if (direction.x !== 0 && !this.movementSuspended) this.player.setFlipX(direction.x < 0);
   }
 
+  private bindKeyboard(): void {
+    const captured = new Set(Object.values(defaultActionInputConfig.keyboard).flat());
+    const down = (event: KeyboardEvent) => {
+      if (!captured.has(event.code) || event.metaKey || event.ctrlKey || event.altKey) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      this.keys.add(event.code);
+      this.pendingKeys.add(event.code);
+    };
+    const up = (event: KeyboardEvent) => { this.keys.delete(event.code); };
+    const blur = () => {
+      this.keys.clear();
+      this.pendingKeys.clear();
+      this.actions.reset();
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    });
+  }
+
+  private refreshPause(): void {
+    this.prompt.setVisible(false);
+    this.pauseText.setVisible(this.paused);
+    if (this.paused) this.pauseText.setText([
+      'Paused', '', `▶ Resume  [${this.actions.prompt('confirm')}]`,
+    ]);
+  }
+
   private refreshArchive(): void {
     this.prompt.setVisible(false);
     this.archiveText.setVisible(this.archiveOpen);
@@ -128,8 +185,10 @@ export class WorkshopScene extends Phaser.Scene {
     const selected = entries[this.archiveSelection];
     this.archiveText.setText([
       `Archive  ${this.archive.progress}/${entries.length}`, '', ...items, '',
-      selected.discovered ? selected.description : 'This record has yet to be discovered.',
-      '', '[↑ / ↓] Select     [Tab / Esc] Close',
+      this.archiveDetails
+        ? selected.discovered ? selected.description : 'This record has yet to be discovered.'
+        : `[${this.actions.prompt('confirm')}] View selected record`,
+      '', `[${this.actions.prompt('up')} / ${this.actions.prompt('down')}] Select     [${this.actions.prompt('cancel')}] Close`,
     ]);
   }
 
@@ -137,6 +196,6 @@ export class WorkshopScene extends Phaser.Scene {
     const { target, line } = this.dialogue;
     this.prompt.setVisible(false);
     this.dialogueText.setVisible(Boolean(target));
-    if (target) this.dialogueText.setText(`${target.name}\n\n${line}\n\n[E / Enter] Continue     [Esc] Close`);
+    if (target) this.dialogueText.setText(`${target.name}\n\n${line}\n\n[${this.actions.prompt('confirm')}] Continue     [${this.actions.prompt('cancel')}] Close`);
   }
 }
