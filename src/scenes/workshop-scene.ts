@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Archive } from '../game/archive';
 import { Dialogue, nearbyTarget, workshopInteractions } from '../game/interaction';
 import { movePlayer } from '../game/movement';
 import { getExit, outdoorZones, type ZoneId } from '../game/zones';
@@ -12,6 +13,10 @@ export class WorkshopScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private readonly dialogue = new Dialogue();
+  private readonly archive = new Archive();
+  private archiveOpen = false;
+  private archiveSelection = 0;
+  private archiveText!: Phaser.GameObjects.Text;
   private prompt!: Phaser.GameObjects.Text;
   private dialogueText!: Phaser.GameObjects.Text;
   private movementSuspended = false;
@@ -46,7 +51,12 @@ export class WorkshopScene extends Phaser.Scene {
       backgroundColor: '#261e19', padding: { x: 12, y: 8 },
       wordWrap: { width: 580 },
     }).setOrigin(0, 1).setDepth(1010).setScrollFactor(0).setVisible(false);
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,E,ENTER,ESC') as typeof this.keys;
+    this.archiveText = this.add.text(320, 180, '', {
+      fontFamily: 'monospace', fontSize: '14px', color: '#fff0ce',
+      backgroundColor: '#261e19', padding: { x: 20, y: 14 },
+      wordWrap: { width: 420 },
+    }).setOrigin(0.5).setDepth(1020).setScrollFactor(0).setVisible(false);
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,E,ENTER,ESC,TAB') as typeof this.keys;
     this.cameras.main.setBounds(0, 0, layout.width, layout.height);
     this.cameras.main.startFollow(this.player, true);
   }
@@ -56,10 +66,23 @@ export class WorkshopScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    const { W, A, S, D, UP, LEFT, DOWN, RIGHT, E, ENTER, ESC } = this.keys;
+    const { W, A, S, D, UP, LEFT, DOWN, RIGHT, E, ENTER, ESC, TAB } = this.keys;
     const interact = Phaser.Input.Keyboard.JustDown(E);
     const confirm = Phaser.Input.Keyboard.JustDown(ENTER);
     const cancel = Phaser.Input.Keyboard.JustDown(ESC);
+    const archiveAction = Phaser.Input.Keyboard.JustDown(TAB);
+    if (this.archiveOpen) {
+      if (cancel || archiveAction) this.archiveOpen = false;
+      else if ([W, UP].some(key => Phaser.Input.Keyboard.JustDown(key))) this.archiveSelection = (this.archiveSelection + 2) % 3;
+      else if ([S, DOWN].some(key => Phaser.Input.Keyboard.JustDown(key))) this.archiveSelection = (this.archiveSelection + 1) % 3;
+      this.refreshArchive();
+      return;
+    }
+    if (archiveAction && !this.dialogue.target) {
+      this.archiveOpen = true;
+      this.refreshArchive();
+      return;
+    }
     const target = this.zone === 'workshop' ? nearbyTarget(this.player, workshopInteractions) : undefined;
     if (this.dialogue.target) {
       if (cancel) this.dialogue.close();
@@ -69,6 +92,7 @@ export class WorkshopScene extends Phaser.Scene {
     }
     if (target && interact) {
       this.dialogue.open(target);
+      if (target.id === 'repair-notes') this.archive.discover('inspect-repair-notes');
       this.refreshDialogue();
       return;
     }
@@ -90,6 +114,23 @@ export class WorkshopScene extends Phaser.Scene {
       return;
     }
     if (direction.x !== 0 && !this.movementSuspended) this.player.setFlipX(direction.x < 0);
+  }
+
+  private refreshArchive(): void {
+    this.prompt.setVisible(false);
+    this.archiveText.setVisible(this.archiveOpen);
+    if (!this.archiveOpen) return;
+    const entries = this.archive.entries;
+    const items = entries.map((entry, index) => {
+      const focus = index === this.archiveSelection ? '▶' : ' ';
+      return `${focus} ${entry.title} — ${entry.discovered ? 'discovered' : 'undiscovered'}`;
+    });
+    const selected = entries[this.archiveSelection];
+    this.archiveText.setText([
+      `Archive  ${this.archive.progress}/${entries.length}`, '', ...items, '',
+      selected.discovered ? selected.description : 'This record has yet to be discovered.',
+      '', '[↑ / ↓] Select     [Tab / Esc] Close',
+    ]);
   }
 
   private refreshDialogue(): void {

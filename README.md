@@ -44,3 +44,8 @@ advance dialogue and Esc to close it.
 
 Walk through the workshop doorway to reach Village Path. Follow the marked
 exits to the Old Aqueduct and back.
+
+Press Tab to open the Archive. Inspect the workshop repair notes to unlock
+the first entry. Aqueduct Mechanism and Guardian Record discovery events are
+defined in `src/game/archive.ts` for the future puzzle and guardian systems.
+Those two records cannot yet be discovered in the prototype.
